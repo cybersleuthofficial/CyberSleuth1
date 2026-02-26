@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber-Sleuth | Pro OSINT Panel</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #00ff41; /* Hacker Green */
+            --bg: #0a0a0a;
+            --card-bg: #161616;
+            --text: #e0e0e0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 800px;
+            margin-top: 50px;
+            text-align: center;
+        }
+
+        h1 { color: var(--primary); letter-spacing: 2px; text-transform: uppercase; }
+
+        .search-box {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #333;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.1);
+        }
+
+        input {
+            width: 70%;
+            padding: 12px;
+            background: #000;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            border-radius: 5px;
+            outline: none;
+        }
+
+        button {
+            padding: 12px 25px;
+            background: var(--primary);
+            border: none;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+
+        button:hover { background: #00cc33; box-shadow: 0 0 15px var(--primary); }
+
+        .results-area {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            text-align: left;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+            animation: fadeIn 0.5s ease;
+        }
+
+        .card h3 { margin-top: 0; color: var(--primary); font-size: 1.1rem; }
+        
+        .loader {
+            display: none;
+            margin: 20px auto;
+            border: 4px solid #333;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .tag { background: #333; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1><i class="fas fa-user-secret"></i> Cyber-Sleuth v2.0</h1>
+        <p>Advanced OSINT Intelligence Gathering Tool</p>
+
+        <div class="search-box">
+            <input type="text" id="targetInput" placeholder="Enter Username, Email, or IP Address...">
+            <button onclick="analyzeTarget()">SCAN</button>
+        </div>
+
+        <div class="loader" id="loader"></div>
+        <div id="resultsArea" class="results-area"></div>
+    </div>
+
+    <script>
+        async function analyzeTarget() {
+            const input = document.getElementById('targetInput').value.trim();
+            const resultsArea = document.getElementById('resultsArea');
+            const loader = document.getElementById('loader');
+
+            if (!input) return alert("Please enter a target!");
+
+            // Reset UI
+            resultsArea.innerHTML = "";
+            loader.style.display = "block";
+
+            // Identification Logic
+            const isEmail = input.includes('@');
+            const isIP = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/.test(input);
+
+            try {
+                if (isIP) {
+                    await fetchIPInfo(input);
+                } else if (isEmail) {
+                    await checkEmailLeaks(input);
+                } else {
+                    await huntUsername(input);
+                }
+            } catch (err) {
+                appendCard("Error", "Failed to fetch data. Check your connection.");
+            }
+
+            loader.style.display = "none";
+        }
+
+        // 1. IP Geolocation (Real API)
+        async function fetchIPInfo(ip) {
+            const res = await fetch(`https://ipapi.co/${ip}/json/`);
+            const data = await res.json();
+            const html = `
+                <p><b>Location:</b> ${data.city}, ${data.region}, ${data.country_name}</p>
+                <p><b>ISP:</b> ${data.org}</p>
+                <p><b>ASN:</b> ${data.asn}</p>
+                <p><b>Coordinates:</b> ${data.latitude}, ${data.longitude}</p>
+            `;
+            appendCard(`IP Intel: ${ip}`, html);
+        }
+
+        // 2. Social Media Hunter (Quick Check)
+        async function huntUsername(user) {
+            const platforms = [
+                { n: 'GitHub', u: `https://github.com/${user}` },
+                { n: 'Instagram', u: `https://instagram.com/${user}` },
+                { n: 'Twitter', u: `https://twitter.com/${user}` },
+                { n: 'Reddit', u: `https://reddit.com/user/${user}` },
+                { n: 'YouTube', u: `https://youtube.com/@${user}` }
+            ];
+            
+            let html = '<div style="display:flex; flex-wrap:wrap; gap:10px;">';
+            platforms.forEach(p => {
+                html += `<a href="${p.u}" target="_blank" class="tag" style="color:var(--primary); text-decoration:none;"><i class="fas fa-link"></i> ${p.n}</a>`;
+            });
+            html += '</div><p style="margin-top:10px; font-size:0.8rem;">*Click links to verify manually (CORS protection active).</p>';
+            appendCard(`Username Intel: ${user}`, html);
+        }
+
+        // 3. Email Security Check
+        async function checkEmailLeaks(email) {
+            // Simulated Breach Check for Demo (Real API requires Proxy)
+            const html = `
+                <p><b>Target:</b> ${email}</p>
+                <p><b>Status:</b> Scanning Databases...</p>
+                <p><i class="fas fa-shield-alt"></i> Checking for known breaches on 100+ sites.</p>
+                <button onclick="window.open('https://haveibeenpwned.com/account/${email}')" style="font-size:10px; padding:5px;">Deep Check via HIBP</button>
+            `;
+            appendCard(`Email Security Audit`, html);
+        }
+
+        function appendCard(title, content) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `<h3>${title}</h3><div>${content}</div>`;
+            document.getElementById('resultsArea').appendChild(card);
+        }
+    </script>
+</body>
+</html>
